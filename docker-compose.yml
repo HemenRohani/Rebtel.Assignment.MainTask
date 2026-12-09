@@ -1,0 +1,124 @@
+# ============================================================
+# Docker Compose — Production-ready orchestration
+# ============================================================
+# Start:
+#   docker compose up -d
+# Stop:
+#   docker compose down
+# View logs:
+#   docker compose logs -f
+# Rebuild after code changes:
+#   docker compose up -d --build
+# ============================================================
+
+services:
+  # ------------------------------------------------------------------
+  # SQL Server 2022 — Database engine
+  # ------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: rebtel-library-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:-Your_Strong!Passw0rd}
+      MSSQL_PID: Express
+      MSSQL_LCID: 1033
+    ports:
+      - "1433:1433"
+    # Expose for local dev tools — remove in pure production
+    volumes:
+      - sqlserver-data:/var/opt/mssql/data
+    networks:
+      - library-network
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -C -b -t 5 || exit 1
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 30s
+
+  # ------------------------------------------------------------------
+  # gRPC Service — Core business-logic host
+  # ------------------------------------------------------------------
+  service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    container_name: rebtel-library-service
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=RebtelLibraryDb;User Id=sa;Password=${SQL_SA_PASSWORD:-Your_Strong!Passw0rd};TrustServerCertificate=true;MultipleActiveResultSets=true
+      - Database__AutoMigrate=${AUTO_MIGRATE:-true}
+      - Database__SeedSampleData=${SEED_DATA:-false}
+      - Database__DbContextPoolSize=${DB_CONTEXT_POOL_SIZE:-128}
+    ports:
+      - "5104:8080"
+    volumes:
+      - service-logs:/app/logs
+    networks:
+      - library-network
+    healthcheck:
+      test: curl -f http://localhost:8080/health/live || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ------------------------------------------------------------------
+  # WebApi — REST API gateway
+  # ------------------------------------------------------------------
+  webapi:
+    build:
+      context: .
+      dockerfile: Dockerfile.webapi
+    container_name: rebtel-library-webapi
+    restart: unless-stopped
+    depends_on:
+      service:
+        condition: service_healthy
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ServiceGrpc__Address=http://service:8080
+    ports:
+      - "5026:8080"
+    volumes:
+      - webapi-logs:/app/logs
+    networks:
+      - library-network
+    healthcheck:
+      test: curl -f http://localhost:8080/health/live || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# --------------------------------------------------------------------
+# Named volumes & networks
+# --------------------------------------------------------------------
+volumes:
+  sqlserver-data:
+    name: rebtel-library-sql-data
+  service-logs:
+    name: rebtel-library-service-logs
+  webapi-logs:
+    name: rebtel-library-webapi-logs
+
+networks:
+  library-network:
+    name: rebtel-library-network
+    driver: bridge

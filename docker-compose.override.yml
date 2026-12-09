@@ -1,0 +1,42 @@
+# ============================================================
+# Development overrides — docker compose automatically merges this
+# ============================================================
+# Uses:
+#   docker compose up -d          → merges both files (dev mode)
+#   docker compose -f docker-compose.yml up -d   → production only
+# ============================================================
+
+services:
+  # ------------------------------------------------------------------
+  # SQL Server — expose for local dev tools like SSMS / Azure Data Studio
+  # ------------------------------------------------------------------
+  sqlserver:
+    ports:
+      - "1433:1433"
+
+  # ------------------------------------------------------------------
+  # gRPC Service — enable Swagger-like tools and live-reload
+  # ------------------------------------------------------------------
+  service:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - Database__AutoMigrate=true
+      - Database__SeedSampleData=true
+      - Database__DbContextPoolSize=128
+    ports:
+      - "5104:8080"
+    volumes:
+      - ./logs/service:/app/logs
+
+  # ------------------------------------------------------------------
+  # WebApi — enable Swagger UI
+  # ------------------------------------------------------------------
+  webapi:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+    ports:
+      - "5026:8080"
+    volumes:
+      - ./logs/webapi:/app/logs

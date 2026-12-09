@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Rebtel.Assignment.MainTask.Contracts";
+
+package library.analytics;
+
+service AnalyticsGrpc {
+  rpc GetMostBorrowedBooks (GetMostBorrowedBooksRequest) returns (GetMostBorrowedBooksReply);
+  rpc GetTopBorrowers (GetTopBorrowersRequest) returns (GetTopBorrowersReply);
+  rpc GetUserReadingPace (GetUserReadingPaceRequest) returns (UserReadingPaceReply);
+  rpc GetAlsoBorrowedBooks (GetAlsoBorrowedBooksRequest) returns (GetAlsoBorrowedBooksReply);
+}
+
+message GetMostBorrowedBooksRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+  optional google.protobuf.Timestamp from_utc = 3;
+  optional google.protobuf.Timestamp to_utc = 4;
+}
+
+message MostBorrowedBookReply {
+  string book_id = 1;
+  string title = 2;
+  string author = 3;
+  string isbn = 4;
+  int32 page_count = 5;
+  int32 total_copies = 6;
+  int32 available_copies = 7;
+  int32 total_borrows = 8;
+  int32 active_borrows = 9;
+}
+
+message GetMostBorrowedBooksReply {
+  repeated MostBorrowedBookReply items = 1;
+  int32 total_count = 2;
+}
+
+message GetTopBorrowersRequest {
+  google.protobuf.Timestamp from_utc = 1;
+  google.protobuf.Timestamp to_utc = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message TopBorrowerReply {
+  string user_id = 1;
+  string full_name = 2;
+  string email = 3;
+  int32 borrow_count = 4;
+  int32 distinct_books_count = 5;
+}
+
+message GetTopBorrowersReply {
+  repeated TopBorrowerReply items = 1;
+  int32 total_count = 2;
+}
+
+message GetUserReadingPaceRequest {
+  string user_id = 1;
+  optional string book_id = 2;
+}
+
+message BookReadingPaceItemReply {
+  string loan_id = 1;
+  string book_id = 2;
+  string book_title = 3;
+  int32 page_count = 4;
+  google.protobuf.Timestamp borrowed_at_utc = 5;
+  google.protobuf.Timestamp returned_at_utc = 6;
+  double duration_days = 7;
+  double pages_per_day = 8;
+}
+
+message UserReadingPaceReply {
+  string user_id = 1;
+  string full_name = 2;
+  int32 completed_loans_count = 3;
+  int32 total_pages_read = 4;
+  double total_reading_days = 5;
+  double average_pages_per_day = 6;
+  repeated BookReadingPaceItemReply books = 7;
+}
+
+message GetAlsoBorrowedBooksRequest {
+  string book_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message AlsoBorrowedBookReply {
+  string book_id = 1;
+  string title = 2;
+  string author = 3;
+  string isbn = 4;
+  int32 co_borrower_count = 5;
+  int32 total_borrows_by_co_borrowers = 6;
+}
+
+message GetAlsoBorrowedBooksReply {
+  repeated AlsoBorrowedBookReply items = 1;
+  int32 total_count = 2;
+}

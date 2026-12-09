@@ -1,0 +1,72 @@
+# .NET Docker ignore file
+# Keep Docker build context small and avoid cache invalidation
+
+**/.vs/
+**/bin/
+**/obj/
+**/Debug/
+**/Release/
+**/publish/
+**/TestResults/
+**/CoverletReport/
+**/.localhistory/
+**/.vscode/
+**/.history/
+
+# Git
+**/.git/
+**/.gitignore
+**/.gitattributes
+
+# IDE
+**/.idea/
+**/.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Docker
+**/Dockerfile*
+**/docker-compose*
+**/.dockerignore
+
+# Test projects - exclude from Docker build
+tests/
+
+# Documentation
+*.md
+!README.md
+
+# CI/CD
+.github/
+.azuredevops/
+.gitlab-ci.yml
+Jenkinsfile
+
+# Environment files
+.env
+.env.*
+**/appsettings.Development.json
+**/appsettings.*.local.json
+
+# Secrets
+**/secrets.json
+**/secrets.*.json
+*.pfx
+*.snk
+
+# SQL Server files
+*.mdf
+*.ndf
+*.ldf
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+**/logs/

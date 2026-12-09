@@ -1,0 +1,55 @@
+# ============================================================
+# Stage 1: Build
+# ============================================================
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Copy solution and project files first for better layer caching
+COPY Rebtel.Assignment.MainTask.slnx ./
+COPY Rebtel.Assignment.MainTask.Domain/*.csproj ./Rebtel.Assignment.MainTask.Domain/
+COPY Rebtel.Assignment.MainTask.Application/*.csproj ./Rebtel.Assignment.MainTask.Application/
+COPY Rebtel.Assignment.MainTask.Contracts/*.csproj ./Rebtel.Assignment.MainTask.Contracts/
+COPY Rebtel.Assignment.MainTask.Infrastructure/*.csproj ./Rebtel.Assignment.MainTask.Infrastructure/
+COPY Rebtel.Assignment.MainTask.Service/*.csproj ./Rebtel.Assignment.MainTask.Service/
+COPY Rebtel.Assignment.MainTask.WebApi/*.csproj ./Rebtel.Assignment.MainTask.WebApi/
+
+# Restore dependencies (layer is cached unless csproj files change)
+RUN dotnet restore Rebtel.Assignment.MainTask.WebApi/Rebtel.Assignment.MainTask.WebApi.csproj
+
+# Copy the entire source and build
+COPY . .
+RUN dotnet publish Rebtel.Assignment.MainTask.WebApi/Rebtel.Assignment.MainTask.WebApi.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish
+
+# ============================================================
+# Stage 2: Runtime
+# ============================================================
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+
+# Install curl for health checks & create non-root user
+RUN apt-get update -y && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    adduser --disabled-password --gecos "" appuser && \
+    mkdir -p /app/logs && \
+    chown -R appuser:appuser /app
+
+# Configure Kestrel on port 8080
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
+
+# gRPC Service address — points to the service container
+ENV ServiceGrpc__Address=http://service:8080
+
+COPY --from=build --chown=appuser:appuser /app/publish .
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=15s \
+    CMD curl -f http://localhost:8080/health/live || exit 1
+
+EXPOSE 8080
+USER appuser
+ENTRYPOINT ["dotnet", "Rebtel.Assignment.MainTask.WebApi.dll"]

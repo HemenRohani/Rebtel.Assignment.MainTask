@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Rebtel.Assignment.MainTask.Contracts";
+
+package library.loans;
+
+service LoanGrpc {
+  rpc GetLoans (GetLoansRequest) returns (GetLoansReply);
+  rpc GetLoanById (GetLoanByIdRequest) returns (LoanReply);
+  rpc BorrowBook (BorrowBookRequest) returns (LoanReply);
+  rpc ReturnBook (ReturnBookRequest) returns (LoanReply);
+}
+
+message GetLoansRequest {
+  optional string user_id = 1;
+  optional string book_id = 2;
+  optional bool active_only = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message GetLoanByIdRequest {
+  string loan_id = 1;
+}
+
+message BorrowBookRequest {
+  string book_id = 1;
+  string user_id = 2;
+  int32 loan_duration_days = 3;
+}
+
+message ReturnBookRequest {
+  string loan_id = 1;
+}
+
+message LoanReply {
+  string id = 1;
+  string book_id = 2;
+  string book_title = 3;
+  string user_id = 4;
+  string user_full_name = 5;
+  google.protobuf.Timestamp borrowed_at_utc = 6;
+  google.protobuf.Timestamp due_date_utc = 7;
+  google.protobuf.Timestamp returned_at_utc = 8;
+  string status = 9;
+}
+
+message GetLoansReply {
+  repeated LoanReply loans = 1;
+  int32 total_count = 2;
+}

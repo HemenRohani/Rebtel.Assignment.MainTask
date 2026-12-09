@@ -1,0 +1,64 @@
+@HostAddress = http://localhost:5026
+
+### Health Check
+GET {{HostAddress}}/health
+
+### Books - Get All
+GET {{HostAddress}}/api/books
+Accept: application/json
+
+### Books - Create
+POST {{HostAddress}}/api/books
+Content-Type: application/json
+
+{
+  "title": "Working Effectively with Legacy Code",
+  "author": "Michael Feathers",
+  "isbn": "978-0131177055",
+  "pageCount": 456,
+  "totalCopies": 2,
+  "publishedYear": 2004
+}
+
+### Users - Get All
+GET {{HostAddress}}/api/users
+Accept: application/json
+
+### Users - Create
+POST {{HostAddress}}/api/users
+Content-Type: application/json
+
+{
+  "fullName": "Lukas Holm",
+  "email": "lukas.holm@library.local"
+}
+
+### Loans - Get All Active
+GET {{HostAddress}}/api/loans?activeOnly=true
+Accept: application/json
+
+### Loans - Borrow a Book (using seeded IDs)
+POST {{HostAddress}}/api/loans
+Content-Type: application/json
+
+{
+  "bookId": "11111111-1111-1111-1111-111111111103",
+  "userId": "22222222-2222-2222-2222-222222222205",
+  "loanDurationDays": 14
+}
+
+### Analytics 1: Most Borrowed Books
+GET {{HostAddress}}/api/analytics/books/most-borrowed?limit=5
+Accept: application/json
+
+### Analytics 2: Top Borrowers in Time Frame
+GET {{HostAddress}}/api/analytics/users/top-borrowers?from=2026-01-01T00:00:00Z&to=2026-12-31T23:59:59Z&limit=5
+Accept: application/json
+
+### Analytics 3: User Reading Pace (Seeded User: Alice Andersson)
+GET {{HostAddress}}/api/analytics/users/22222222-2222-2222-2222-222222222201/reading-pace
+Accept: application/json
+
+### Analytics 4: Also Borrowed Books (Seeded Book: Clean Code)
+GET {{HostAddress}}/api/analytics/books/11111111-1111-1111-1111-111111111101/also-borrowed?limit=5
+Accept: application/json

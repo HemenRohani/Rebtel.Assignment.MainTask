@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Rebtel.Assignment.MainTask.FunctionalTests/Rebtel.Assignment.MainTask.FunctionalTests.csproj" />
+    <Project Path="tests/Rebtel.Assignment.MainTask.IntegrationTests/Rebtel.Assignment.MainTask.IntegrationTests.csproj" />
+    <Project Path="tests/Rebtel.Assignment.MainTask.SystemTests/Rebtel.Assignment.MainTask.SystemTests.csproj" />
+    <Project Path="tests/Rebtel.Assignment.MainTask.UnitTests/Rebtel.Assignment.MainTask.UnitTests.csproj" />
+  </Folder>
+  <Project Path="Rebtel.Assignment.MainTask.Application/Rebtel.Assignment.MainTask.Application.csproj" />
+  <Project Path="Rebtel.Assignment.MainTask.Contracts/Rebtel.Assignment.MainTask.Contracts.csproj" />
+  <Project Path="Rebtel.Assignment.MainTask.Domain/Rebtel.Assignment.MainTask.Domain.csproj" />
+  <Project Path="Rebtel.Assignment.MainTask.Infrastructure/Rebtel.Assignment.MainTask.Infrastructure.csproj" />
+  <Project Path="Rebtel.Assignment.MainTask.Service/Rebtel.Assignment.MainTask.Service.csproj" />
+  <Project Path="Rebtel.Assignment.MainTask.WebApi/Rebtel.Assignment.MainTask.WebApi.csproj" />
+</Solution>
