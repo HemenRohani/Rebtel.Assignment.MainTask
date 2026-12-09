@@ -13,7 +13,7 @@ public sealed class GetBookByIdQueryHandler(IBookRepository bookRepository)
 {
     public async Task<Result<BookDto>> Handle(GetBookByIdQuery request, CancellationToken cancellationToken)
     {
-        var book = await bookRepository.GetByIdAsync(request.BookId, cancellationToken);
+        var book = await bookRepository.GetByIdReadOnlyAsync(request.BookId, cancellationToken);
         if (book is null)
             return Errors.NotFound($"Book '{request.BookId}' was not found.");
 

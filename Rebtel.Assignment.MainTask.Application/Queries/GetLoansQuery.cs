@@ -18,33 +18,21 @@ public sealed class GetLoansQueryHandler(ILoanRepository loanRepository)
 {
     public async Task<Result<PagedResult<LoanDto>>> Handle(GetLoansQuery request, CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
-
-        var limit = Pagination.EffectiveLimit(request.Limit);
+        var page = Pagination.Resolve(request.Limit, request.Offset);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
         var paged = await loanRepository.GetLoansAsync(
             request.UserId,
             request.BookId,
             request.ActiveOnly,
-            request.Limit,
-            request.Offset,
+            limit,
+            offset,
             cancellationToken);
 
-        var dtos = paged.Items
-            .Select(l => new LoanDto(
-                l.Id,
-                l.BookId,
-                l.Book.Title,
-                l.UserId,
-                l.User.FullName,
-                l.BorrowedAtUtc,
-                l.DueDateUtc,
-                l.ReturnedAtUtc,
-                l.Status))
-            .ToList();
+        var dtos = paged.Items.Select(LoanDto.From).ToList();
 
-        return new PagedResult<LoanDto>(dtos, paged.TotalCount);
+        return new PagedResult<LoanDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

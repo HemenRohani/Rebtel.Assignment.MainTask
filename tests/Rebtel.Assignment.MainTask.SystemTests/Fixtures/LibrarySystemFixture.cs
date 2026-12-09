@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Rebtel.Assignment.MainTask.Contracts;
 using Rebtel.Assignment.MainTask.Infrastructure;
+using Rebtel.Assignment.MainTask.Tests.Shared;
 
 namespace Rebtel.Assignment.MainTask.SystemTests.Fixtures;
 
@@ -17,16 +18,17 @@ public sealed class LibrarySystemFixture : IAsyncLifetime
 
     public HttpClient ApiClient { get; private set; } = null!;
 
-    private string ConnectionString =>
-        $"Server=(localdb)\\mssqllocaldb;Database={_databaseName};Trusted_Connection=True;MultipleActiveResultSets=true";
+    private string _connectionString = null!;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
+        _connectionString = await TestDatabase.GetConnectionStringAsync(_databaseName);
+
         _serviceFactory = new WebApplicationFactory<Service.Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Development");
-                builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+                builder.UseSetting("ConnectionStrings:DefaultConnection", _connectionString);
                 builder.UseSetting("Database:AutoMigrate", "true");
                 builder.UseSetting("Database:SeedSampleData", "true");
                 builder.ConfigureTestServices(services =>
@@ -34,7 +36,7 @@ public sealed class LibrarySystemFixture : IAsyncLifetime
                     services.RemoveAll<DbContextOptions<AppDbContext>>();
                     services.AddDbContextPool<AppDbContext>(options =>
                         options.UseSqlServer(
-                            ConnectionString,
+                            _connectionString,
                             sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
                 });
             });
@@ -59,7 +61,6 @@ public sealed class LibrarySystemFixture : IAsyncLifetime
             });
 
         ApiClient = _webApiFactory.CreateClient();
-        return Task.CompletedTask;
     }
 
     private void ConfigureGrpcClient<TClient>(IServiceCollection services, Uri baseAddress)

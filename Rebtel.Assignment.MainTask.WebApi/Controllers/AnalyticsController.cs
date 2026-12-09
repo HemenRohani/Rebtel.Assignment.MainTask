@@ -48,7 +48,7 @@ public sealed class AnalyticsController(AnalyticsGrpc.AnalyticsGrpcClient analyt
                 x.ActiveBorrows))
             .ToList();
 
-        return Ok(new PagedResponseDto<MostBorrowedBookResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<MostBorrowedBookResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 
     [HttpGet("users/top-borrowers")]
@@ -88,7 +88,7 @@ public sealed class AnalyticsController(AnalyticsGrpc.AnalyticsGrpcClient analyt
                 x.DistinctBooksCount))
             .ToList();
 
-        return Ok(new PagedResponseDto<TopBorrowerResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<TopBorrowerResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 
     [HttpGet("users/{userId:guid}/reading-pace")]
@@ -156,6 +156,6 @@ public sealed class AnalyticsController(AnalyticsGrpc.AnalyticsGrpcClient analyt
                 x.TotalBorrowsByCoBorrowers))
             .ToList();
 
-        return Ok(new PagedResponseDto<AlsoBorrowedBookResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<AlsoBorrowedBookResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 }

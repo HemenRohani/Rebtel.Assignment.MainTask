@@ -3,16 +3,19 @@ using Rebtel.Assignment.MainTask.Domain.Common;
 using Rebtel.Assignment.MainTask.Domain.Entities;
 using Rebtel.Assignment.MainTask.Domain.ReadModels;
 using Rebtel.Assignment.MainTask.Domain.Repositories;
+using Rebtel.Assignment.MainTask.Domain.ValueObjects;
 
 namespace Rebtel.Assignment.MainTask.Infrastructure.Repositories;
 
+// Note on value objects: Isbn is value-converted, so queries select the Isbn object itself
+// and read .Value only after materialization (member access on a converted property is not
+// translatable to SQL once further operators such as OrderBy/Skip follow the projection).
 public sealed class BookRepository(AppDbContext context)
     : GenericRepository<Book>(context), IBookRepository
 {
-
     public async Task<Book?> GetByIsbnAsync(string isbn, CancellationToken cancellationToken = default)
     {
-        var isbnVo = new Domain.ValueObjects.Isbn(isbn);
+        var isbnVo = new Isbn(isbn);
         return await DbSet
             .AsNoTracking()
             .FirstOrDefaultAsync(b => b.Isbn == isbnVo, cancellationToken);
@@ -20,10 +23,18 @@ public sealed class BookRepository(AppDbContext context)
 
     public async Task<PagedResult<Book>> GetAllOrderedAsync(int limit, int offset, CancellationToken cancellationToken = default)
     {
-        var query = DbSet.AsNoTracking().OrderBy(b => b.Title);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip(offset).Take(limit).ToListAsync(cancellationToken);
-        return new PagedResult<Book>(items, totalCount);
+        var totalCount = await DbSet.CountAsync(cancellationToken);
+
+        // Title is not unique: Id is the tiebreaker so pages never overlap or skip rows.
+        var items = await DbSet
+            .AsNoTracking()
+            .OrderBy(b => b.Title)
+            .ThenBy(b => b.Id)
+            .Skip(offset)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<Book>(items, totalCount, limit, offset);
     }
 
     public async Task<PagedResult<MostBorrowedBookReadModel>> GetMostBorrowedBooksAsync(
@@ -45,7 +56,7 @@ public sealed class BookRepository(AppDbContext context)
             loansQuery = loansQuery.Where(l => l.BorrowedAtUtc < toUtc.Value);
         }
 
-        var bookStatsQuery = loansQuery
+        var bookStats = loansQuery
             .GroupBy(l => l.BookId)
             .Select(g => new
             {
@@ -54,27 +65,25 @@ public sealed class BookRepository(AppDbContext context)
                 ActiveBorrows = g.Sum(l => l.ReturnedAtUtc == null ? 1 : 0)
             });
 
-        var baseQuery = (
-            from stats in bookStatsQuery
-            join b in DbSet.AsNoTracking() on stats.BookId equals b.Id
-            orderby stats.TotalBorrows descending, stats.ActiveBorrows descending, b.Title
-            select new
-            {
-                b.Id,
-                b.Title,
-                b.Author,
-                b.Isbn,
-                b.PageCount,
-                b.TotalCopies,
-                b.AvailableCopies,
-                stats.TotalBorrows,
-                stats.ActiveBorrows
-            });
+        // BookId is a required FK, so every group has a book: count the groups without the join.
+        var totalCount = await bookStats.CountAsync(cancellationToken);
 
-        // Count on the grouped stats alone — BookId is a required FK, so every row has a book
-        var totalCount = await bookStatsQuery.CountAsync(cancellationToken);
-
-        var rows = await baseQuery
+        var rows = await (
+                from stats in bookStats
+                join b in DbSet.AsNoTracking() on stats.BookId equals b.Id
+                orderby stats.TotalBorrows descending, stats.ActiveBorrows descending, b.Title, b.Id
+                select new
+                {
+                    b.Id,
+                    b.Title,
+                    b.Author,
+                    b.Isbn,
+                    b.PageCount,
+                    b.TotalCopies,
+                    b.AvailableCopies,
+                    stats.TotalBorrows,
+                    stats.ActiveBorrows
+                })
             .Skip(offset)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -92,7 +101,7 @@ public sealed class BookRepository(AppDbContext context)
                 r.ActiveBorrows))
             .ToList();
 
-        return new PagedResult<MostBorrowedBookReadModel>(items, totalCount);
+        return new PagedResult<MostBorrowedBookReadModel>(items, totalCount, limit, offset);
     }
 
     public async Task<PagedResult<AlsoBorrowedBookReadModel>> GetAlsoBorrowedBooksAsync(
@@ -101,15 +110,14 @@ public sealed class BookRepository(AppDbContext context)
         int offset,
         CancellationToken cancellationToken = default)
     {
-        // Get all loans by users who also borrowed the given book, grouped by BookId.
-        // Single pass over Loans, no correlated subqueries.
+        // Users who borrowed the given book (used inside IN (...), so no DISTINCT is needed).
         var coBorrowerIds = Context.Loans
             .AsNoTracking()
             .Where(l => l.BookId == bookId)
-            .Select(l => l.UserId)
-            .Distinct();
+            .Select(l => l.UserId);
 
-        var grouped = Context.Loans
+        // One pass over their other loans, grouped by book.
+        var bookStats = Context.Loans
             .AsNoTracking()
             .Where(l => l.BookId != bookId && coBorrowerIds.Contains(l.UserId))
             .GroupBy(l => l.BookId)
@@ -120,26 +128,21 @@ public sealed class BookRepository(AppDbContext context)
                 TotalBorrowsByCoBorrowers = g.Count()
             });
 
-        var ordered = grouped
-            .Join(DbSet.AsNoTracking(),
-                g => g.BookId,
-                b => b.Id,
-                (g, b) => new
+        var totalCount = await bookStats.CountAsync(cancellationToken);
+
+        var rows = await (
+                from stats in bookStats
+                join b in DbSet.AsNoTracking() on stats.BookId equals b.Id
+                orderby stats.CoBorrowerCount descending, stats.TotalBorrowsByCoBorrowers descending, b.Title, b.Id
+                select new
                 {
                     b.Id,
                     b.Title,
                     b.Author,
                     b.Isbn,
-                    g.CoBorrowerCount,
-                    g.TotalBorrowsByCoBorrowers
+                    stats.CoBorrowerCount,
+                    stats.TotalBorrowsByCoBorrowers
                 })
-            .OrderByDescending(x => x.CoBorrowerCount)
-            .ThenByDescending(x => x.TotalBorrowsByCoBorrowers)
-            .ThenBy(x => x.Title);
-
-        var totalCount = await ordered.CountAsync(cancellationToken);
-
-        var rows = await ordered
             .Skip(offset)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -154,6 +157,6 @@ public sealed class BookRepository(AppDbContext context)
                 r.TotalBorrowsByCoBorrowers))
             .ToList();
 
-        return new PagedResult<AlsoBorrowedBookReadModel>(items, totalCount);
+        return new PagedResult<AlsoBorrowedBookReadModel>(items, totalCount, limit, offset);
     }
 }

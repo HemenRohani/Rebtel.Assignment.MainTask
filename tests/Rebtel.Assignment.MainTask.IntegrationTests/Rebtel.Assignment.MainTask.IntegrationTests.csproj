@@ -13,6 +13,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.16.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
@@ -21,6 +22,10 @@
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.Application\Rebtel.Assignment.MainTask.Application.csproj" />
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.Domain\Rebtel.Assignment.MainTask.Domain.csproj" />
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.Infrastructure\Rebtel.Assignment.MainTask.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\TestDatabase.cs" Link="Shared\TestDatabase.cs" />
   </ItemGroup>
 
   <ItemGroup>

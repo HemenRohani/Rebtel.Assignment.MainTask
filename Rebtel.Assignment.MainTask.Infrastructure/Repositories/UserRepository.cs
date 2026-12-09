@@ -3,6 +3,7 @@ using Rebtel.Assignment.MainTask.Domain.Common;
 using Rebtel.Assignment.MainTask.Domain.Entities;
 using Rebtel.Assignment.MainTask.Domain.ReadModels;
 using Rebtel.Assignment.MainTask.Domain.Repositories;
+using Rebtel.Assignment.MainTask.Domain.ValueObjects;
 
 namespace Rebtel.Assignment.MainTask.Infrastructure.Repositories;
 
@@ -11,7 +12,7 @@ public sealed class UserRepository(AppDbContext context)
 {
     public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        var emailVo = new Domain.ValueObjects.Email(email);
+        var emailVo = new Email(email);
         return await DbSet
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == emailVo, cancellationToken);
@@ -19,10 +20,18 @@ public sealed class UserRepository(AppDbContext context)
 
     public async Task<PagedResult<User>> GetAllOrderedAsync(int limit, int offset, CancellationToken cancellationToken = default)
     {
-        var query = DbSet.AsNoTracking().OrderBy(u => u.FullName);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip(offset).Take(limit).ToListAsync(cancellationToken);
-        return new PagedResult<User>(items, totalCount);
+        var totalCount = await DbSet.CountAsync(cancellationToken);
+
+        // FullName is not unique: Id is the tiebreaker so pages never overlap or skip rows.
+        var items = await DbSet
+            .AsNoTracking()
+            .OrderBy(u => u.FullName)
+            .ThenBy(u => u.Id)
+            .Skip(offset)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<User>(items, totalCount, limit, offset);
     }
 
     public async Task<PagedResult<TopBorrowerReadModel>> GetTopBorrowersAsync(
@@ -32,9 +41,8 @@ public sealed class UserRepository(AppDbContext context)
         int offset,
         CancellationToken cancellationToken = default)
     {
-        // Group loans in the window by UserId, then join to Users.
-        // Single pass over the index on BorrowedAtUtc — no correlated subqueries.
-        var grouped = Context.Loans
+        // Group the loans in the window by user once (covered by IX_Loans_BorrowedAtUtc), then join users.
+        var userStats = Context.Loans
             .AsNoTracking()
             .Where(l => l.BorrowedAtUtc >= fromUtc && l.BorrowedAtUtc < toUtc)
             .GroupBy(l => l.UserId)
@@ -45,25 +53,23 @@ public sealed class UserRepository(AppDbContext context)
                 DistinctBooksCount = g.Select(l => l.BookId).Distinct().Count()
             });
 
-        var ordered = grouped
-            .Join(DbSet.AsNoTracking(),
-                g => g.UserId,
-                u => u.Id,
-                (g, u) => new
+        // UserId is a required FK, so every group has a user: count the groups without the join.
+        var totalCount = await userStats.CountAsync(cancellationToken);
+
+        // Select the Email value object itself; .Value is read after materialization because
+        // member access on a value-converted property cannot be translated to SQL here.
+        var rows = await (
+                from stats in userStats
+                join u in DbSet.AsNoTracking() on stats.UserId equals u.Id
+                orderby stats.BorrowCount descending, stats.DistinctBooksCount descending, u.FullName, u.Id
+                select new
                 {
                     u.Id,
                     u.FullName,
-                    Email = u.Email.Value,
-                    g.BorrowCount,
-                    g.DistinctBooksCount
+                    u.Email,
+                    stats.BorrowCount,
+                    stats.DistinctBooksCount
                 })
-            .OrderByDescending(x => x.BorrowCount)
-            .ThenByDescending(x => x.DistinctBooksCount)
-            .ThenBy(x => x.FullName);
-
-        var totalCount = await ordered.CountAsync(cancellationToken);
-
-        var rows = await ordered
             .Skip(offset)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -72,11 +78,11 @@ public sealed class UserRepository(AppDbContext context)
             .Select(r => new TopBorrowerReadModel(
                 r.Id,
                 r.FullName,
-                r.Email,
+                r.Email.Value,
                 r.BorrowCount,
                 r.DistinctBooksCount))
             .ToList();
 
-        return new PagedResult<TopBorrowerReadModel>(items, totalCount);
+        return new PagedResult<TopBorrowerReadModel>(items, totalCount, limit, offset);
     }
 }

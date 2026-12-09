@@ -2,7 +2,6 @@ using MediatR;
 using Rebtel.Assignment.MainTask.Application.Common;
 using Rebtel.Assignment.MainTask.Application.Dtos;
 using Rebtel.Assignment.MainTask.Domain.Common;
-using Rebtel.Assignment.MainTask.Domain.Exceptions;
 using Rebtel.Assignment.MainTask.Domain.Interfaces;
 using Rebtel.Assignment.MainTask.Domain.Repositories;
 
@@ -25,21 +24,16 @@ public sealed class ReturnBookCommandHandler(
         var markError = DomainResult.Try(() => loan.MarkReturned(timeProvider.GetUtcNow().UtcDateTime));
         if (markError is not null)
             return markError;
+
         var returnError = DomainResult.Try(loan.Book.ReturnCopy);
         if (returnError is not null)
             return returnError;
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // A concurrent return of the same loan fails the Loan rowversion check → 409.
+        var saveError = await unitOfWork.TrySaveChangesAsync(cancellationToken);
+        if (saveError is not null)
+            return saveError;
 
-        return new LoanDto(
-            loan.Id,
-            loan.BookId,
-            loan.Book.Title,
-            loan.UserId,
-            loan.User.FullName,
-            loan.BorrowedAtUtc,
-            loan.DueDateUtc,
-            loan.ReturnedAtUtc,
-            loan.Status);
+        return LoanDto.From(loan, loan.Book.Title, loan.User.FullName);
     }
 }

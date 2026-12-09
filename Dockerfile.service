@@ -37,13 +37,14 @@ RUN apt-get update -y && \
     mkdir -p /app/logs && \
     chown -R appuser:appuser /app
 
-# Configure Kestrel for gRPC (HTTP/2) on port 8080
-ENV ASPNETCORE_URLS=http://+:8080
+# Kestrel endpoints: gRPC must be HTTP/2-only on cleartext (HTTP/2 cannot be negotiated
+# alongside HTTP/1.1 without TLS), so health checks and metrics get their own HTTP/1.1 port.
 ENV ASPNETCORE_ENVIRONMENT=Production
-ENV Kestrel__EndpointDefaults__Protocols=Http1AndHttp2
+ENV Kestrel__Endpoints__Grpc__Url=http://+:8080
+ENV Kestrel__Endpoints__Management__Url=http://+:8081
 
-# SQL Server connection — override via environment at runtime
-ENV ConnectionStrings__DefaultConnection="Server=sqlserver,1433;Database=RebtelLibraryDb;User Id=sa;Password=Your_Strong!Passw0rd;TrustServerCertificate=true;MultipleActiveResultSets=true"
+# The SQL Server connection string is intentionally NOT baked into the image:
+# supply ConnectionStrings__DefaultConnection at runtime (see docker-compose.yml).
 
 # Database auto-migration and seeding
 ENV Database__AutoMigrate=true
@@ -51,10 +52,10 @@ ENV Database__SeedSampleData=true
 
 COPY --from=build --chown=appuser:appuser /app/publish .
 
-# Health check — verifies the gRPC service is responding
+# Health check — liveness on the HTTP/1.1 management port
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=20s \
-    CMD curl -f http://localhost:8080/health/live || exit 1
+    CMD curl -f http://localhost:8081/health/live || exit 1
 
-EXPOSE 8080
+EXPOSE 8080 8081
 USER appuser
 ENTRYPOINT ["dotnet", "Rebtel.Assignment.MainTask.Service.dll"]

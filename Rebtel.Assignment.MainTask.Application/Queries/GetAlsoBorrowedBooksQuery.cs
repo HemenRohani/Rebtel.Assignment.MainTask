@@ -12,23 +12,24 @@ public sealed record GetAlsoBorrowedBooksQuery(Guid BookId, int Limit = 10, int 
 public sealed class GetAlsoBorrowedBooksQueryHandler(IBookRepository bookRepository)
     : IRequestHandler<GetAlsoBorrowedBooksQuery, Result<PagedResult<AlsoBorrowedBookDto>>>
 {
+    public const int DefaultLimit = 10;
+
     public async Task<Result<PagedResult<AlsoBorrowedBookDto>>> Handle(
         GetAlsoBorrowedBooksQuery request,
         CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
-
-        var limit = Pagination.EffectiveLimit(request.Limit, defaultLimit: 10);
+        var page = Pagination.Resolve(request.Limit, request.Offset, DefaultLimit);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
         if (!await bookRepository.ExistsAsync(request.BookId, cancellationToken))
             return Errors.NotFound($"Book '{request.BookId}' was not found.");
 
         var paged = await bookRepository.GetAlsoBorrowedBooksAsync(
             request.BookId,
-            request.Limit,
-            request.Offset,
+            limit,
+            offset,
             cancellationToken);
 
         var dtos = paged.Items
@@ -41,6 +42,6 @@ public sealed class GetAlsoBorrowedBooksQueryHandler(IBookRepository bookReposit
                 r.TotalBorrowsByCoBorrowers))
             .ToList();
 
-        return new PagedResult<AlsoBorrowedBookDto>(dtos, paged.TotalCount);
+        return new PagedResult<AlsoBorrowedBookDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

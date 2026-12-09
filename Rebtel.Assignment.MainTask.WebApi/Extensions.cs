@@ -1,4 +1,6 @@
+using System.Net;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Metrics;
@@ -71,13 +73,33 @@ public static class Extensions
             })
             .AddInterceptor<GrpcDeadlineInterceptor>();
 
-        // Health checks
+        // Health checks. The Service exposes /health on its separate HTTP/1.1 management endpoint,
+        // because its gRPC endpoint is HTTP/2-only.
+        var serviceHealthUri = new Uri(
+            configuration["ServiceGrpc:HealthAddress"]
+            ?? "http://localhost:5105");
+
         services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
             .AddUrlGroup(
-                new Uri(serviceUri, "/health"),
+                new Uri(serviceHealthUri, "/health/ready"),
                 name: "grpc-service",
                 tags: ["ready"]);
+
+        // Behind a reverse proxy / load balancer, use X-Forwarded-For as the client IP so the
+        // per-IP rate limiter partitions real clients instead of one shared proxy address.
+        // Only proxies listed in ForwardedHeaders:KnownProxies (plus loopback) are trusted.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+            {
+                if (IPAddress.TryParse(proxy, out var address))
+                {
+                    options.KnownProxies.Add(address);
+                }
+            }
+        });
 
         return services;
     }

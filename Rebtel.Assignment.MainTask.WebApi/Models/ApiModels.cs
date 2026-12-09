@@ -36,8 +36,6 @@ public sealed record BorrowBookRequestDto(
     [param: Required] Guid UserId,
     [param: Range(1, 365)] int LoanDurationDays = 14);
 
-public sealed record ReturnBookRequestDto();
-
 public sealed record LoanResponseDto(
     Guid Id,
     Guid BookId,
@@ -94,6 +92,7 @@ public sealed record AlsoBorrowedBookResponseDto(
     int CoBorrowerCount,
     int TotalBorrowsByCoBorrowers);
 
+/// <summary>A page of results. Limit and Offset are the values the service actually applied.</summary>
 public sealed record PagedResponseDto<T>(
     IReadOnlyList<T> Items,
     int TotalCount,

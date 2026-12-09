@@ -15,23 +15,25 @@ public sealed record GetTopBorrowersQuery(
 public sealed class GetTopBorrowersQueryHandler(IUserRepository userRepository)
     : IRequestHandler<GetTopBorrowersQuery, Result<PagedResult<TopBorrowerDto>>>
 {
+    public const int DefaultLimit = 10;
+
     public async Task<Result<PagedResult<TopBorrowerDto>>> Handle(
         GetTopBorrowersQuery request,
         CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
+        var page = Pagination.Resolve(request.Limit, request.Offset, DefaultLimit);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
-        var limit = Pagination.EffectiveLimit(request.Limit, defaultLimit: 10);
         if (request.FromUtc > request.ToUtc)
             return Errors.Validation("'from' date cannot be later than 'to' date.");
 
         var paged = await userRepository.GetTopBorrowersAsync(
             request.FromUtc,
             request.ToUtc,
-            request.Limit,
-            request.Offset,
+            limit,
+            offset,
             cancellationToken);
 
         var dtos = paged.Items
@@ -43,6 +45,6 @@ public sealed class GetTopBorrowersQueryHandler(IUserRepository userRepository)
                 r.DistinctBooksCount))
             .ToList();
 
-        return new PagedResult<TopBorrowerDto>(dtos, paged.TotalCount);
+        return new PagedResult<TopBorrowerDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

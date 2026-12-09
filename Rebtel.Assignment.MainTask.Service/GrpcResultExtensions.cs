@@ -4,7 +4,9 @@ using Rebtel.Assignment.MainTask.Domain.Common;
 namespace Rebtel.Assignment.MainTask.Service;
 
 /// <summary>
-/// Maps domain Error objects to gRPC RpcExceptions for clean Service-layer error translation.
+/// The single mapping from domain <see cref="ErrorType"/> to gRPC <see cref="StatusCode"/>.
+/// Both handler results (<see cref="ThrowOnFailure{T}"/>) and stray domain exceptions
+/// (<c>GrpcExceptionInterceptor</c>) go through <see cref="ToRpcException"/>.
 /// </summary>
 public static class GrpcResultExtensions
 {
@@ -18,21 +20,18 @@ public static class GrpcResultExtensions
         return result.Value;
     }
 
+    public static StatusCode ToStatusCode(this ErrorType errorType) => errorType switch
+    {
+        ErrorType.NotFound => StatusCode.NotFound,
+        ErrorType.Validation => StatusCode.InvalidArgument,
+        ErrorType.Conflict => StatusCode.FailedPrecondition,
+        ErrorType.Unauthorized => StatusCode.Unauthenticated,
+        _ => StatusCode.Internal
+    };
+
     /// <summary>
     /// Maps a domain Error to a gRPC RpcException.
     /// </summary>
-    public static RpcException ToRpcException(this Error error)
-    {
-        var status = error.Type switch
-        {
-            ErrorType.NotFound => new Status(StatusCode.NotFound, error.Message),
-            ErrorType.Validation => new Status(StatusCode.InvalidArgument, error.Message),
-            ErrorType.Conflict => new Status(StatusCode.FailedPrecondition, error.Message),
-            ErrorType.Unauthorized => new Status(StatusCode.Unauthenticated, error.Message),
-            ErrorType.Internal => new Status(StatusCode.Internal, error.Message),
-            _ => new Status(StatusCode.Internal, error.Message)
-        };
-
-        return new RpcException(status);
-    }
+    public static RpcException ToRpcException(this Error error) =>
+        new(new Status(error.Type.ToStatusCode(), error.Message));
 }

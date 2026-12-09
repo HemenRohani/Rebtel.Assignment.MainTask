@@ -13,6 +13,7 @@
     <PackageReference Include="Grpc.Net.ClientFactory" Version="2.85.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.16.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
@@ -23,6 +24,10 @@
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.Infrastructure\Rebtel.Assignment.MainTask.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.Service\Rebtel.Assignment.MainTask.Service.csproj" />
     <ProjectReference Include="..\..\Rebtel.Assignment.MainTask.WebApi\Rebtel.Assignment.MainTask.WebApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\TestDatabase.cs" Link="Shared\TestDatabase.cs" />
   </ItemGroup>
 
   <ItemGroup>

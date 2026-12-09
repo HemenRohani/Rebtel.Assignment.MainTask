@@ -24,7 +24,7 @@ public sealed class UsersController(UserGrpc.UserGrpcClient userClient) : Contro
             cancellationToken: cancellationToken);
 
         var items = reply.Users.Select(ApiGrpcMapper.ToResponse).ToList();
-        return Ok(new PagedResponseDto<UserResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<UserResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 
     [HttpGet("{id:guid}")]

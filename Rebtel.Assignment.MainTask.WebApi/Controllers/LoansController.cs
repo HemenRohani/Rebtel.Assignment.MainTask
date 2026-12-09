@@ -40,7 +40,7 @@ public sealed class LoansController(LoanGrpc.LoanGrpcClient loanClient) : Contro
 
         var reply = await loanClient.GetLoansAsync(grpcRequest, cancellationToken: cancellationToken);
         var items = reply.Loans.Select(ApiGrpcMapper.ToResponse).ToList();
-        return Ok(new PagedResponseDto<LoanResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<LoanResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 
     [HttpGet("{id:guid}")]
@@ -83,7 +83,6 @@ public sealed class LoansController(LoanGrpc.LoanGrpcClient loanClient) : Contro
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<LoanResponseDto>> Return(
         Guid id,
-        [FromBody] ReturnBookRequestDto? request,
         CancellationToken cancellationToken)
     {
         var grpcRequest = new ReturnBookRequest { LoanId = id.ToString() };

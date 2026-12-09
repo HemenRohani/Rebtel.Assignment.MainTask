@@ -8,10 +8,10 @@ using Rebtel.Assignment.MainTask.IntegrationTests.Fixtures;
 
 namespace Rebtel.Assignment.MainTask.IntegrationTests;
 
-public sealed class AnalyticsQueryIntegrationTests(LocalDbFixture fixture) : IClassFixture<LocalDbFixture>
+public sealed class AnalyticsQueryIntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
     [Fact]
-    public async Task AnalyticsQueries_ShouldReturnAccurateAggregationsFromLocalDb()
+    public async Task AnalyticsQueries_ShouldReturnAccurateAggregationsFromSqlServer()
     {
         await fixture.ResetDatabaseAsync();
 
@@ -80,7 +80,7 @@ public sealed class AnalyticsQueryIntegrationTests(LocalDbFixture fixture) : ICl
         // 3. Returned loans for Alice (2 returned, 1 active excluded)
         var aliceReturned = await loans.GetReturnedLoansForUserAsync(alice.Id, null);
         aliceReturned.Should().HaveCount(2);
-        aliceReturned.All(l => l.ReturnedAtUtc.HasValue).Should().BeTrue();
+        aliceReturned.All(l => l.ReturnedAtUtc >= l.BorrowedAtUtc).Should().BeTrue();
 
         // 4. Also borrowed for TargetBook: CoBook1 (2 co-borrowers), CoBook2 (1 co-borrower), Unrelated excluded
         var alsoBorrowed = await books.GetAlsoBorrowedBooksAsync(targetBook.Id, 10, 0);

@@ -34,7 +34,9 @@ public class Program
         // OpenTelemetry Prometheus scraping endpoint
         app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
-        // Health checks — liveness (K8s livenessProbe) and readiness (K8s readinessProbe)
+        // Health checks and metrics are served on the HTTP/1.1 "Management" endpoint (see Kestrel:Endpoints);
+        // the "Grpc" endpoint is HTTP/2-only because cleartext HTTP/2 cannot be negotiated alongside HTTP/1.1.
+        // Liveness (K8s livenessProbe) and readiness (K8s readinessProbe):
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains("live"),

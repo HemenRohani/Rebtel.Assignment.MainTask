@@ -15,13 +15,15 @@ public sealed class UnitOfWork(AppDbContext context) : IUnitOfWork
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new ConflictException("The data was modified by another request. Please reload and try again.");
+            throw new ConcurrencyConflictException("The data was modified by another request. Please reload and try again.");
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
             throw new ConflictException("A record with the same unique key already exists.");
         }
     }
+
+    public void DiscardChanges() => context.ChangeTracker.Clear();
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex) =>
         ex.InnerException is SqlException sqlEx && (sqlEx.Number == 2601 || sqlEx.Number == 2627);

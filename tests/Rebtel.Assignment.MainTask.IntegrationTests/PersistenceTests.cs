@@ -12,7 +12,7 @@ using Rebtel.Assignment.MainTask.IntegrationTests.Fixtures;
 
 namespace Rebtel.Assignment.MainTask.IntegrationTests;
 
-public sealed class PersistenceTests(LocalDbFixture fixture) : IClassFixture<LocalDbFixture>
+public sealed class PersistenceTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
     [Fact]
     public async Task Seeder_ShouldPopulateDatabaseIdempotently()

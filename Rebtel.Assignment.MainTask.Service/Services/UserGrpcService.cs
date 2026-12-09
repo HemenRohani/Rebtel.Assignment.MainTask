@@ -16,7 +16,7 @@ public sealed class UserGrpcService(IMediator mediator) : UserGrpc.UserGrpcBase
             context.CancellationToken);
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetUsersReply { TotalCount = paged.TotalCount };
+        var reply = new GetUsersReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Users.AddRange(paged.Items.Select(MapToReply));
         return reply;
     }

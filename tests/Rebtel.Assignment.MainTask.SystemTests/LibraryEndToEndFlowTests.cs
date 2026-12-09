@@ -94,17 +94,15 @@ public sealed class LibraryEndToEndFlowTests(LibrarySystemFixture fixture) : ICl
         noStockBorrowResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // User 1 returns the book
-        var returnResp = await fixture.ApiClient.PostAsJsonAsync(
-            $"/api/loans/{loan1.Id}/return",
-            new ReturnBookRequestDto());
+        var returnResp = await fixture.ApiClient.PostAsync(
+            $"/api/loans/{loan1.Id}/return", content: null);
         returnResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var returnedLoan = (await returnResp.Content.ReadFromJsonAsync<LoanResponseDto>())!;
         returnedLoan.Status.Should().Be("Returned");
 
         // Double return -> 409 Conflict
-        var doubleReturnResp = await fixture.ApiClient.PostAsJsonAsync(
-            $"/api/loans/{loan1.Id}/return",
-            new ReturnBookRequestDto());
+        var doubleReturnResp = await fixture.ApiClient.PostAsync(
+            $"/api/loans/{loan1.Id}/return", content: null);
         doubleReturnResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // Now User 2 can borrow the freed copy
@@ -196,8 +194,7 @@ public sealed class LibraryEndToEndFlowTests(LibrarySystemFixture fixture) : ICl
 
     private async Task ReturnAsync(Guid loanId)
     {
-        var resp = await fixture.ApiClient.PostAsJsonAsync($"/api/loans/{loanId}/return",
-            new ReturnBookRequestDto());
+        var resp = await fixture.ApiClient.PostAsync($"/api/loans/{loanId}/return", content: null);
         resp.EnsureSuccessStatusCode();
     }
 }

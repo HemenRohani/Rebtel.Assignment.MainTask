@@ -27,6 +27,8 @@ public class Program
 
     private static void ConfigureMiddleware(WebApplication app)
     {
+        // Must run first so logging and the per-IP rate limiter see the real client address.
+        app.UseForwardedHeaders();
         app.UseSerilogRequestLogging();
         app.UseRateLimiter();
         app.UseMiddleware<ExceptionHandlingMiddleware>();

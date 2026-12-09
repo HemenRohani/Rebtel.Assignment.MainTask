@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:-Your_Strong!Passw0rd}
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env (cp .env.example .env)}
       MSSQL_PID: Express
       MSSQL_LCID: 1033
     ports:
@@ -52,18 +52,20 @@ services:
         condition: service_healthy
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=RebtelLibraryDb;User Id=sa;Password=${SQL_SA_PASSWORD:-Your_Strong!Passw0rd};TrustServerCertificate=true;MultipleActiveResultSets=true
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=RebtelLibraryDb;User Id=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env};TrustServerCertificate=true;MultipleActiveResultSets=true
       - Database__AutoMigrate=${AUTO_MIGRATE:-true}
       - Database__SeedSampleData=${SEED_DATA:-false}
       - Database__DbContextPoolSize=${DB_CONTEXT_POOL_SIZE:-128}
     ports:
-      - "5104:8080"
+      - "5104:8080"   # gRPC (HTTP/2 only)
+      - "5105:8081"   # health checks + Prometheus metrics (HTTP/1.1)
     volumes:
       - service-logs:/app/logs
     networks:
       - library-network
     healthcheck:
-      test: curl -f http://localhost:8080/health/live || exit 1
+      # gRPC port 8080 is HTTP/2-only; probe the HTTP/1.1 management port instead.
+      test: curl -f http://localhost:8081/health/live || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -89,6 +91,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ServiceGrpc__Address=http://service:8080
+      - ServiceGrpc__HealthAddress=http://service:8081
     ports:
       - "5026:8080"
     volumes:

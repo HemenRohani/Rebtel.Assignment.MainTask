@@ -13,7 +13,8 @@ public sealed record CreateUserCommand(string FullName, string Email) : IRequest
 
 public sealed class CreateUserCommandHandler(
     IUserRepository userRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
     : IRequestHandler<CreateUserCommand, Result<UserDto>>
 {
     public async Task<Result<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
@@ -27,13 +28,15 @@ public sealed class CreateUserCommandHandler(
         if (existing is not null)
             return Errors.Conflict($"A user with email '{email}' already exists.");
 
-        var userResult = DomainResult.Try(() => new User(request.FullName, email));
+        var userResult = DomainResult.Try(() => new User(request.FullName, email, createdAtUtc: timeProvider.GetUtcNow().UtcDateTime));
         if (userResult.IsFailure)
             return userResult.Error;
         var user = userResult.Value;
 
         await userRepository.AddAsync(user, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var saveError = await unitOfWork.TrySaveChangesAsync(cancellationToken);
+        if (saveError is not null)
+            return saveError;
 
         return new UserDto(user.Id, user.FullName, user.Email.Value, user.CreatedAtUtc);
     }

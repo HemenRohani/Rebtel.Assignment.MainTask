@@ -13,13 +13,12 @@ public sealed class GetBooksQueryHandler(IBookRepository bookRepository)
 {
     public async Task<Result<PagedResult<BookDto>>> Handle(GetBooksQuery request, CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
+        var page = Pagination.Resolve(request.Limit, request.Offset);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
-        var limit = Pagination.EffectiveLimit(request.Limit);
-
-        var paged = await bookRepository.GetAllOrderedAsync(limit, request.Offset, cancellationToken);
+        var paged = await bookRepository.GetAllOrderedAsync(limit, offset, cancellationToken);
 
         var dtos = paged.Items
             .Select(b => new BookDto(
@@ -34,6 +33,6 @@ public sealed class GetBooksQueryHandler(IBookRepository bookRepository)
                 b.CreatedAtUtc))
             .ToList();
 
-        return new PagedResult<BookDto>(dtos, paged.TotalCount);
+        return new PagedResult<BookDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

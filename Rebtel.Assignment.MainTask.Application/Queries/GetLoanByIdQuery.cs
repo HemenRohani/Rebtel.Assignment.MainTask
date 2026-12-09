@@ -13,19 +13,10 @@ public sealed class GetLoanByIdQueryHandler(ILoanRepository loanRepository)
 {
     public async Task<Result<LoanDto>> Handle(GetLoanByIdQuery request, CancellationToken cancellationToken)
     {
-        var loan = await loanRepository.GetByIdWithDetailsAsync(request.LoanId, cancellationToken);
+        var loan = await loanRepository.GetLoanDetailsAsync(request.LoanId, cancellationToken);
         if (loan is null)
             return Errors.NotFound($"Loan '{request.LoanId}' was not found.");
 
-        return new LoanDto(
-            loan.Id,
-            loan.BookId,
-            loan.Book.Title,
-            loan.UserId,
-            loan.User.FullName,
-            loan.BorrowedAtUtc,
-            loan.DueDateUtc,
-            loan.ReturnedAtUtc,
-            loan.Status);
+        return LoanDto.From(loan);
     }
 }

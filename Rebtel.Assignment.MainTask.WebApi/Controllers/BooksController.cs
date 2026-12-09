@@ -24,7 +24,7 @@ public sealed class BooksController(BookGrpc.BookGrpcClient bookClient) : Contro
             cancellationToken: cancellationToken);
 
         var items = reply.Books.Select(ApiGrpcMapper.ToResponse).ToList();
-        return Ok(new PagedResponseDto<BookResponseDto>(items, reply.TotalCount, limit, offset));
+        return Ok(new PagedResponseDto<BookResponseDto>(items, reply.TotalCount, reply.Limit, reply.Offset));
     }
 
     [HttpGet("{id:guid}")]

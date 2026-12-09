@@ -1,54 +1,53 @@
 using Rebtel.Assignment.MainTask.Application.Dtos;
 using Rebtel.Assignment.MainTask.Domain.Entities;
+using Rebtel.Assignment.MainTask.Domain.ReadModels;
 
 namespace Rebtel.Assignment.MainTask.Application.Services;
 
 public interface IReadingPaceCalculator
 {
-    UserReadingPaceDto Calculate(User user, IReadOnlyList<Loan> returnedLoans);
+    UserReadingPaceDto Calculate(User user, IReadOnlyList<ReturnedLoanReadModel> returnedLoans);
 }
 
+/// <summary>
+/// Estimates reading pace from completed loans, assuming a returned book was read in full.
+/// Each loan's duration is clamped to at least <see cref="MinimumDurationDays"/> so that
+/// same-day returns neither divide by zero nor produce extreme pages-per-day values.
+/// </summary>
 public sealed class ReadingPaceCalculator : IReadingPaceCalculator
 {
     public const double MinimumDurationDays = 1.0;
 
-    public UserReadingPaceDto Calculate(User user, IReadOnlyList<Loan> returnedLoans)
+    public UserReadingPaceDto Calculate(User user, IReadOnlyList<ReturnedLoanReadModel> returnedLoans)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(returnedLoans);
 
-        var completedItems = new List<BookReadingPaceItemDto>();
+        var completedItems = new List<BookReadingPaceItemDto>(returnedLoans.Count);
         double totalDurationDays = 0;
         int totalPagesRead = 0;
 
         foreach (var loan in returnedLoans)
         {
-            if (!loan.ReturnedAtUtc.HasValue)
-            {
-                continue;
-            }
-
-            var rawDays = (loan.ReturnedAtUtc.Value - loan.BorrowedAtUtc).TotalDays;
+            var rawDays = (loan.ReturnedAtUtc - loan.BorrowedAtUtc).TotalDays;
             var effectiveDays = Math.Max(MinimumDurationDays, rawDays);
-            var roundedDuration = Math.Round(effectiveDays, 2, MidpointRounding.AwayFromZero);
-            var pagesPerDay = Math.Round(loan.Book.PageCount / effectiveDays, 2, MidpointRounding.AwayFromZero);
 
             totalDurationDays += effectiveDays;
-            totalPagesRead += loan.Book.PageCount;
+            totalPagesRead += loan.PageCount;
 
             completedItems.Add(new BookReadingPaceItemDto(
-                loan.Id,
+                loan.LoanId,
                 loan.BookId,
-                loan.Book.Title,
-                loan.Book.PageCount,
+                loan.BookTitle,
+                loan.PageCount,
                 loan.BorrowedAtUtc,
-                loan.ReturnedAtUtc.Value,
-                roundedDuration,
-                pagesPerDay));
+                loan.ReturnedAtUtc,
+                Round(effectiveDays),
+                Round(loan.PageCount / effectiveDays)));
         }
 
         var averagePagesPerDay = totalDurationDays > 0
-            ? Math.Round(totalPagesRead / totalDurationDays, 2, MidpointRounding.AwayFromZero)
+            ? Round(totalPagesRead / totalDurationDays)
             : 0.0;
 
         return new UserReadingPaceDto(
@@ -56,8 +55,10 @@ public sealed class ReadingPaceCalculator : IReadingPaceCalculator
             user.FullName,
             completedItems.Count,
             totalPagesRead,
-            Math.Round(totalDurationDays, 2, MidpointRounding.AwayFromZero),
+            Round(totalDurationDays),
             averagePagesPerDay,
             completedItems);
     }
+
+    private static double Round(double value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

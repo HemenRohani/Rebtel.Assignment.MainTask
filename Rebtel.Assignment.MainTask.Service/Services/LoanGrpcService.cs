@@ -21,7 +21,7 @@ public sealed class LoanGrpcService(IMediator mediator) : LoanGrpc.LoanGrpcBase
 
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetLoansReply { TotalCount = paged.TotalCount };
+        var reply = new GetLoansReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Loans.AddRange(paged.Items.Select(MapToReply));
         return reply;
     }

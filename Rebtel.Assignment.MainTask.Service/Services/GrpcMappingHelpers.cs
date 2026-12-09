@@ -1,5 +1,5 @@
 using Google.Protobuf.WellKnownTypes;
-using Rebtel.Assignment.MainTask.Domain.Exceptions;
+using Rebtel.Assignment.MainTask.Application.Common;
 
 namespace Rebtel.Assignment.MainTask.Service.Services;
 
@@ -9,7 +9,7 @@ internal static class GrpcMappingHelpers
     {
         if (!Guid.TryParse(value, out var parsed) || parsed == Guid.Empty)
         {
-            throw new DomainValidationException($"'{fieldName}' must be a valid non-empty GUID.");
+            throw Errors.Validation($"'{fieldName}' must be a valid non-empty GUID.").ToRpcException();
         }
 
         return parsed;

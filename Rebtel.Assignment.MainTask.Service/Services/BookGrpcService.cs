@@ -16,7 +16,7 @@ public sealed class BookGrpcService(IMediator mediator) : BookGrpc.BookGrpcBase
             context.CancellationToken);
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetBooksReply { TotalCount = paged.TotalCount };
+        var reply = new GetBooksReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Books.AddRange(paged.Items.Select(MapToReply));
         return reply;
     }

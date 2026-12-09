@@ -36,4 +36,7 @@ message UserReply {
 message GetUsersReply {
   repeated UserReply users = 1;
   int32 total_count = 2;
+  // The page size and offset actually applied by the service (after defaults).
+  int32 limit = 3;
+  int32 offset = 4;
 }

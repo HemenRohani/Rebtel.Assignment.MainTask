@@ -13,18 +13,17 @@ public sealed class GetUsersQueryHandler(IUserRepository userRepository)
 {
     public async Task<Result<PagedResult<UserDto>>> Handle(GetUsersQuery request, CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
+        var page = Pagination.Resolve(request.Limit, request.Offset);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
-        var limit = Pagination.EffectiveLimit(request.Limit);
-
-        var paged = await userRepository.GetAllOrderedAsync(limit, request.Offset, cancellationToken);
+        var paged = await userRepository.GetAllOrderedAsync(limit, offset, cancellationToken);
 
         var dtos = paged.Items
             .Select(u => new UserDto(u.Id, u.FullName, u.Email.Value, u.CreatedAtUtc))
             .ToList();
 
-        return new PagedResult<UserDto>(dtos, paged.TotalCount);
+        return new PagedResult<UserDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

@@ -19,7 +19,8 @@ public sealed record CreateBookCommand(
 
 public sealed class CreateBookCommandHandler(
     IBookRepository bookRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
     : IRequestHandler<CreateBookCommand, Result<BookDto>>
 {
     public async Task<Result<BookDto>> Handle(CreateBookCommand request, CancellationToken cancellationToken)
@@ -39,13 +40,16 @@ public sealed class CreateBookCommandHandler(
             isbn,
             request.PageCount,
             request.TotalCopies,
-            request.PublishedYear));
+            request.PublishedYear,
+            createdAtUtc: timeProvider.GetUtcNow().UtcDateTime));
         if (bookResult.IsFailure)
             return bookResult.Error;
         var book = bookResult.Value;
 
         await bookRepository.AddAsync(book, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var saveError = await unitOfWork.TrySaveChangesAsync(cancellationToken);
+        if (saveError is not null)
+            return saveError;
 
         return new BookDto(
             book.Id,

@@ -13,7 +13,7 @@ public sealed class GetUserByIdQueryHandler(IUserRepository userRepository)
 {
     public async Task<Result<UserDto>> Handle(GetUserByIdQuery request, CancellationToken cancellationToken)
     {
-        var user = await userRepository.GetByIdAsync(request.UserId, cancellationToken);
+        var user = await userRepository.GetByIdReadOnlyAsync(request.UserId, cancellationToken);
         if (user is null)
             return Errors.NotFound($"User '{request.UserId}' was not found.");
 

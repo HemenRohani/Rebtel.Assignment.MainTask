@@ -15,21 +15,23 @@ public sealed record GetMostBorrowedBooksQuery(
 public sealed class GetMostBorrowedBooksQueryHandler(IBookRepository bookRepository)
     : IRequestHandler<GetMostBorrowedBooksQuery, Result<PagedResult<MostBorrowedBookDto>>>
 {
+    public const int DefaultLimit = 10;
+
     public async Task<Result<PagedResult<MostBorrowedBookDto>>> Handle(
         GetMostBorrowedBooksQuery request,
         CancellationToken cancellationToken)
     {
-        var validationError = Pagination.Validate(request.Limit, request.Offset);
-        if (validationError is not null)
-            return validationError;
+        var page = Pagination.Resolve(request.Limit, request.Offset, DefaultLimit);
+        if (page.IsFailure)
+            return page.Error;
+        var (limit, offset) = page.Value;
 
-        var limit = Pagination.EffectiveLimit(request.Limit, defaultLimit: 10);
         if (request.FromUtc.HasValue && request.ToUtc.HasValue && request.FromUtc.Value > request.ToUtc.Value)
             return Errors.Validation("'from' date cannot be later than 'to' date.");
 
         var paged = await bookRepository.GetMostBorrowedBooksAsync(
-            request.Limit,
-            request.Offset,
+            limit,
+            offset,
             request.FromUtc,
             request.ToUtc,
             cancellationToken);
@@ -47,6 +49,6 @@ public sealed class GetMostBorrowedBooksQueryHandler(IBookRepository bookReposit
                 r.ActiveBorrows))
             .ToList();
 
-        return new PagedResult<MostBorrowedBookDto>(dtos, paged.TotalCount);
+        return new PagedResult<MostBorrowedBookDto>(dtos, paged.TotalCount, limit, offset);
     }
 }

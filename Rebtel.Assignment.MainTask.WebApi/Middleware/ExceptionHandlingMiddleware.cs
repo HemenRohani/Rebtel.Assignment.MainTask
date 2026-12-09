@@ -53,7 +53,11 @@ public sealed class ExceptionHandlingMiddleware(
         {
             Status = statusCode,
             Title = title,
-            Detail = ex.Status.Detail,
+            // 4xx details are business messages written for the caller. 5xx details can carry
+            // transport/internal exception text, so they are logged above but not returned.
+            Detail = statusCode < StatusCodes.Status500InternalServerError
+                ? ex.Status.Detail
+                : "The request could not be completed. Please try again later.",
             Instance = context.Request.Path
         };
 

@@ -41,6 +41,36 @@ public sealed class ExceptionHandlingMiddlewareTests
 
         problem.Should().NotBeNull();
         problem!.Status.Should().Be(expectedHttpStatus);
-        problem.Detail.Should().Be("test failure");
+
+        if (expectedHttpStatus < StatusCodes.Status500InternalServerError)
+        {
+            // Business messages (4xx) are meant for the caller and pass through.
+            problem.Detail.Should().Be("test failure");
+        }
+        else
+        {
+            // 5xx details may contain transport/internal exception text: never returned to clients.
+            problem.Detail.Should().NotContain("test failure");
+        }
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ShouldNotLeakInternalDetail_ForUnmappedGrpcErrors()
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        var middleware = new ExceptionHandlingMiddleware(
+            _ => throw new RpcException(new Status(
+                StatusCode.Internal,
+                "Error starting gRPC call. HttpRequestException: HTTP_1_1_REQUIRED")),
+            NullLogger<ExceptionHandlingMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        context.Response.Body.Seek(0, SeekOrigin.Begin);
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        body.Should().NotContain("HttpRequestException").And.NotContain("HTTP_1_1_REQUIRED");
     }
 }

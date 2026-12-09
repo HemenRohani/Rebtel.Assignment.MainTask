@@ -4,18 +4,14 @@ using Rebtel.Assignment.MainTask.Domain.Exceptions;
 namespace Rebtel.Assignment.MainTask.Application.Common;
 
 /// <summary>
-/// Bridges the gap between domain exceptions (thrown by entities/value objects)
-/// and the Result pattern (returned by MediatR handlers).
-///
-/// Domain methods that can throw <see cref="DomainException"/> are wrapped so
-/// every expected failure flows through <see cref="Result"/> consistently,
-/// rather than some errors returning Result and others bubbling as exceptions.
+/// Bridges domain invariants (entities and value objects throw <see cref="DomainException"/>
+/// from constructors and methods) to the <see cref="Result{T}"/> returned by MediatR handlers.
 /// </summary>
 public static class DomainResult
 {
     /// <summary>
-    /// Executes <paramref name="func"/> and returns its value wrapped in <see cref="Result{T}.Success"/>.
-    /// If a known <see cref="DomainException"/> is thrown, it is converted to a failure <see cref="Result{T}"/>.
+    /// Executes <paramref name="func"/> and wraps its value in a successful <see cref="Result{T}"/>.
+    /// A <see cref="DomainException"/> becomes a failed result.
     /// </summary>
     public static Result<T> Try<T>(Func<T> func)
     {
@@ -23,23 +19,15 @@ public static class DomainResult
         {
             return func();
         }
-        catch (DomainValidationException ex)
+        catch (DomainException ex)
         {
-            return Errors.Validation(ex.Message);
-        }
-        catch (ConflictException ex)
-        {
-            return Errors.Conflict(ex.Message);
-        }
-        catch (NotFoundException ex)
-        {
-            return Errors.NotFound(ex.Message);
+            return Errors.From(ex);
         }
     }
 
     /// <summary>
-    /// Executes <paramref name="action"/> and returns <see cref="Result.Success()"/>.
-    /// If a known <see cref="DomainException"/> is thrown, it is converted to a failure <see cref="Result"/>.
+    /// Executes <paramref name="action"/> and returns <c>null</c> on success.
+    /// A <see cref="DomainException"/> is returned as an <see cref="Error"/>.
     /// </summary>
     public static Error? Try(Action action)
     {
@@ -48,17 +36,9 @@ public static class DomainResult
             action();
             return null;
         }
-        catch (DomainValidationException ex)
+        catch (DomainException ex)
         {
-            return Errors.Validation(ex.Message);
-        }
-        catch (ConflictException ex)
-        {
-            return Errors.Conflict(ex.Message);
-        }
-        catch (NotFoundException ex)
-        {
-            return Errors.NotFound(ex.Message);
+            return Errors.From(ex);
         }
     }
 }

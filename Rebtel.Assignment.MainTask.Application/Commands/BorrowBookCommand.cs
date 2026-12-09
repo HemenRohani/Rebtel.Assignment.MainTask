@@ -22,7 +22,35 @@ public sealed class BorrowBookCommandHandler(
     TimeProvider timeProvider)
     : IRequestHandler<BorrowBookCommand, Result<LoanDto>>
 {
+    /// <summary>
+    /// How many times to attempt the borrow when another request updates the same book
+    /// concurrently (rowversion conflict). Each retry re-reads the book, so a request only
+    /// fails with a conflict if copies have actually run out or contention persists.
+    /// </summary>
+    public const int MaxAttempts = 3;
+
     public async Task<Result<LoanDto>> Handle(BorrowBookCommand request, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await BorrowOnceAsync(request, cancellationToken);
+            }
+            catch (ConcurrencyConflictException) when (attempt < MaxAttempts)
+            {
+                unitOfWork.DiscardChanges();
+            }
+            catch (ConflictException ex)
+            {
+                // Lost a race on the unique active-loan index, or still contended after all retries.
+                unitOfWork.DiscardChanges();
+                return Errors.Conflict(ex.Message);
+            }
+        }
+    }
+
+    private async Task<Result<LoanDto>> BorrowOnceAsync(BorrowBookCommand request, CancellationToken cancellationToken)
     {
         var book = await bookRepository.GetByIdAsync(request.BookId, cancellationToken);
         if (book is null)
@@ -40,7 +68,11 @@ public sealed class BorrowBookCommandHandler(
         if (borrowError is not null)
             return borrowError;
 
-        var loanResult = DomainResult.Try(() => Loan.Create(book.Id, user.Id, timeProvider.GetUtcNow().UtcDateTime, request.LoanDurationDays));
+        var loanResult = DomainResult.Try(() => Loan.Create(
+            book.Id,
+            user.Id,
+            timeProvider.GetUtcNow().UtcDateTime,
+            request.LoanDurationDays));
         if (loanResult.IsFailure)
             return loanResult.Error;
         var loan = loanResult.Value;
@@ -48,15 +80,6 @@ public sealed class BorrowBookCommandHandler(
         await loanRepository.AddAsync(loan, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new LoanDto(
-            loan.Id,
-            book.Id,
-            book.Title,
-            user.Id,
-            user.FullName,
-            loan.BorrowedAtUtc,
-            loan.DueDateUtc,
-            loan.ReturnedAtUtc,
-            loan.Status);
+        return LoanDto.From(loan, book.Title, user.FullName);
     }
 }

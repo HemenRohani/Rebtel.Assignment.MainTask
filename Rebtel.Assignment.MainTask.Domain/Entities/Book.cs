@@ -39,7 +39,7 @@ public class Book : BaseEntity
             throw new DomainValidationException("Book page count must be greater than zero.");
         if (totalCopies <= 0)
             throw new DomainValidationException("Total copies must be at least 1.");
-        if (publishedYear < 1 || publishedYear > DateTime.UtcNow.Year + 1)
+        if (publishedYear < 1 || publishedYear > CreatedAtUtc.Year + 1)
             throw new DomainValidationException("Published year is invalid.");
 
         var initialAvailable = availableCopies ?? totalCopies;

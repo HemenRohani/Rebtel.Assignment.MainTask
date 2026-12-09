@@ -2,7 +2,7 @@ using Grpc.Core;
 using MediatR;
 using Rebtel.Assignment.MainTask.Application.Queries;
 using Rebtel.Assignment.MainTask.Contracts;
-using Rebtel.Assignment.MainTask.Domain.Exceptions;
+using Rebtel.Assignment.MainTask.Application.Common;
 
 namespace Rebtel.Assignment.MainTask.Service.Services;
 
@@ -21,7 +21,7 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
 
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetMostBorrowedBooksReply { TotalCount = paged.TotalCount };
+        var reply = new GetMostBorrowedBooksReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Items.AddRange(paged.Items.Select(x => new MostBorrowedBookReply
         {
             BookId = x.BookId.ToString(),
@@ -44,7 +44,7 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
     {
         if (request.FromUtc is null || request.ToUtc is null)
         {
-            throw new DomainValidationException("Both 'from_utc' and 'to_utc' timestamps are required.");
+            throw Errors.Validation("Both 'from_utc' and 'to_utc' timestamps are required.").ToRpcException();
         }
 
         var fromUtc = request.FromUtc.ToDateTime().ToUniversalTime();
@@ -56,7 +56,7 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
 
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetTopBorrowersReply { TotalCount = paged.TotalCount };
+        var reply = new GetTopBorrowersReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Items.AddRange(paged.Items.Select(x => new TopBorrowerReply
         {
             UserId = x.UserId.ToString(),
@@ -119,7 +119,7 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
 
         var paged = result.ThrowOnFailure();
 
-        var reply = new GetAlsoBorrowedBooksReply { TotalCount = paged.TotalCount };
+        var reply = new GetAlsoBorrowedBooksReply { TotalCount = paged.TotalCount, Limit = paged.Limit, Offset = paged.Offset };
         reply.Items.AddRange(paged.Items.Select(x => new AlsoBorrowedBookReply
         {
             BookId = x.BookId.ToString(),
