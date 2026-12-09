@@ -11,10 +11,9 @@ public sealed class UserGrpcService(IMediator mediator) : UserGrpc.UserGrpcBase
 {
     public override async Task<GetUsersReply> GetUsers(GetUsersRequest request, ServerCallContext context)
     {
-        var limit = request.Limit > 0 ? request.Limit : 20;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
-
-        var result = await mediator.Send(new GetUsersQuery(limit, offset), context.CancellationToken);
+        var result = await mediator.Send(
+            new GetUsersQuery(request.Limit, request.Offset),
+            context.CancellationToken);
         var paged = result.ThrowOnFailure();
 
         var reply = new GetUsersReply { TotalCount = paged.TotalCount };

@@ -16,10 +16,11 @@ public sealed class GetAlsoBorrowedBooksQueryHandler(IBookRepository bookReposit
         GetAlsoBorrowedBooksQuery request,
         CancellationToken cancellationToken)
     {
-        if (request.Limit is < 1 or > 100)
-            return Errors.Validation("Limit must be between 1 and 100.");
-        if (request.Offset < 0)
-            return Errors.Validation("Offset must be zero or greater.");
+        var validationError = Pagination.Validate(request.Limit, request.Offset);
+        if (validationError is not null)
+            return validationError;
+
+        var limit = Pagination.EffectiveLimit(request.Limit, defaultLimit: 10);
 
         if (!await bookRepository.ExistsAsync(request.BookId, cancellationToken))
             return Errors.NotFound($"Book '{request.BookId}' was not found.");

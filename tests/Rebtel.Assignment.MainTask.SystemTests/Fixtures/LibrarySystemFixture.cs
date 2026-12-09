@@ -32,7 +32,7 @@ public sealed class LibrarySystemFixture : IAsyncLifetime
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<DbContextOptions<AppDbContext>>();
-                    services.AddDbContext<AppDbContext>(options =>
+                    services.AddDbContextPool<AppDbContext>(options =>
                         options.UseSqlServer(
                             ConnectionString,
                             sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));

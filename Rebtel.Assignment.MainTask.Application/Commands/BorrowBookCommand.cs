@@ -36,9 +36,14 @@ public sealed class BorrowBookCommandHandler(
         if (alreadyBorrowed)
             return Errors.Conflict($"User '{user.FullName}' already has an active loan for '{book.Title}'.");
 
-        book.BorrowCopy();
+        var borrowError = DomainResult.Try(book.BorrowCopy);
+        if (borrowError is not null)
+            return borrowError;
 
-        var loan = Loan.Create(book.Id, user.Id, timeProvider.GetUtcNow().UtcDateTime, request.LoanDurationDays);
+        var loanResult = DomainResult.Try(() => Loan.Create(book.Id, user.Id, timeProvider.GetUtcNow().UtcDateTime, request.LoanDurationDays));
+        if (loanResult.IsFailure)
+            return loanResult.Error;
+        var loan = loanResult.Value;
 
         await loanRepository.AddAsync(loan, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -13,12 +13,13 @@ public sealed class GetBooksQueryHandler(IBookRepository bookRepository)
 {
     public async Task<Result<PagedResult<BookDto>>> Handle(GetBooksQuery request, CancellationToken cancellationToken)
     {
-        if (request.Limit is < 1 or > 100)
-            return Errors.Validation("Limit must be between 1 and 100.");
-        if (request.Offset < 0)
-            return Errors.Validation("Offset must be zero or greater.");
+        var validationError = Pagination.Validate(request.Limit, request.Offset);
+        if (validationError is not null)
+            return validationError;
 
-        var paged = await bookRepository.GetAllOrderedAsync(request.Limit, request.Offset, cancellationToken);
+        var limit = Pagination.EffectiveLimit(request.Limit);
+
+        var paged = await bookRepository.GetAllOrderedAsync(limit, request.Offset, cancellationToken);
 
         var dtos = paged.Items
             .Select(b => new BookDto(

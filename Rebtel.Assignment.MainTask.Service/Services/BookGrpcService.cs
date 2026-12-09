@@ -11,10 +11,9 @@ public sealed class BookGrpcService(IMediator mediator) : BookGrpc.BookGrpcBase
 {
     public override async Task<GetBooksReply> GetBooks(GetBooksRequest request, ServerCallContext context)
     {
-        var limit = request.Limit > 0 ? request.Limit : 20;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
-
-        var result = await mediator.Send(new GetBooksQuery(limit, offset), context.CancellationToken);
+        var result = await mediator.Send(
+            new GetBooksQuery(request.Limit, request.Offset),
+            context.CancellationToken);
         var paged = result.ThrowOnFailure();
 
         var reply = new GetBooksReply { TotalCount = paged.TotalCount };

@@ -24,19 +24,25 @@ public sealed class CreateBookCommandHandler(
 {
     public async Task<Result<BookDto>> Handle(CreateBookCommand request, CancellationToken cancellationToken)
     {
-        var isbn = new Isbn(request.Isbn);
+        var isbnResult = DomainResult.Try(() => new Isbn(request.Isbn));
+        if (isbnResult.IsFailure)
+            return isbnResult.Error;
+        var isbn = isbnResult.Value;
 
         var existing = await bookRepository.GetByIsbnAsync(isbn.Value, cancellationToken);
         if (existing is not null)
             return Errors.Conflict($"A book with ISBN '{isbn}' already exists.");
 
-        var book = new Book(
+        var bookResult = DomainResult.Try(() => new Book(
             request.Title,
             request.Author,
             isbn,
             request.PageCount,
             request.TotalCopies,
-            request.PublishedYear);
+            request.PublishedYear));
+        if (bookResult.IsFailure)
+            return bookResult.Error;
+        var book = bookResult.Value;
 
         await bookRepository.AddAsync(book, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

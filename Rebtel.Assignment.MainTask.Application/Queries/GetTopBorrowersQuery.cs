@@ -19,10 +19,11 @@ public sealed class GetTopBorrowersQueryHandler(IUserRepository userRepository)
         GetTopBorrowersQuery request,
         CancellationToken cancellationToken)
     {
-        if (request.Limit is < 1 or > 100)
-            return Errors.Validation("Limit must be between 1 and 100.");
-        if (request.Offset < 0)
-            return Errors.Validation("Offset must be zero or greater.");
+        var validationError = Pagination.Validate(request.Limit, request.Offset);
+        if (validationError is not null)
+            return validationError;
+
+        var limit = Pagination.EffectiveLimit(request.Limit, defaultLimit: 10);
         if (request.FromUtc > request.ToUtc)
             return Errors.Validation("'from' date cannot be later than 'to' date.");
 

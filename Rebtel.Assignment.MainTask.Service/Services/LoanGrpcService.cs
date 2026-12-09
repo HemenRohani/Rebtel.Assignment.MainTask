@@ -4,31 +4,19 @@ using Rebtel.Assignment.MainTask.Application.Commands;
 using Rebtel.Assignment.MainTask.Application.Dtos;
 using Rebtel.Assignment.MainTask.Application.Queries;
 using Rebtel.Assignment.MainTask.Contracts;
-using Rebtel.Assignment.MainTask.Domain.Exceptions;
 
 namespace Rebtel.Assignment.MainTask.Service.Services;
 
 public sealed class LoanGrpcService(IMediator mediator) : LoanGrpc.LoanGrpcBase
 {
-    private static void ValidatePagination(int limit, int offset, int maxLimit)
-    {
-        if (limit < 0 || limit > maxLimit)
-            throw new DomainValidationException($"Limit must be between 0 and {maxLimit}.");
-        if (offset < 0)
-            throw new DomainValidationException("Offset must be zero or greater.");
-    }
-
     public override async Task<GetLoansReply> GetLoans(GetLoansRequest request, ServerCallContext context)
     {
         var userId = GrpcMappingHelpers.ParseOptionalGuid(request.UserId, request.HasUserId, nameof(request.UserId));
         var bookId = GrpcMappingHelpers.ParseOptionalGuid(request.BookId, request.HasBookId, nameof(request.BookId));
         bool? activeOnly = request.HasActiveOnly ? request.ActiveOnly : null;
-        ValidatePagination(request.Limit, request.Offset, 100);
-        var limit = request.Limit > 0 ? request.Limit : 20;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
 
         var result = await mediator.Send(
-            new GetLoansQuery(userId, bookId, activeOnly, limit, offset),
+            new GetLoansQuery(userId, bookId, activeOnly, request.Limit, request.Offset),
             context.CancellationToken);
 
         var paged = result.ThrowOnFailure();

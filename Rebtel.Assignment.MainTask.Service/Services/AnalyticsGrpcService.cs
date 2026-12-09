@@ -8,26 +8,15 @@ namespace Rebtel.Assignment.MainTask.Service.Services;
 
 public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.AnalyticsGrpcBase
 {
-    private static void ValidatePagination(int limit, int offset, int maxLimit)
-    {
-        if (limit < 0 || limit > maxLimit)
-            throw new DomainValidationException($"Limit must be between 0 and {maxLimit}.");
-        if (offset < 0)
-            throw new DomainValidationException("Offset must be zero or greater.");
-    }
-
     public override async Task<GetMostBorrowedBooksReply> GetMostBorrowedBooks(
         GetMostBorrowedBooksRequest request,
         ServerCallContext context)
     {
         DateTime? fromUtc = request.FromUtc is not null ? request.FromUtc.ToDateTime().ToUniversalTime() : null;
         DateTime? toUtc = request.ToUtc is not null ? request.ToUtc.ToDateTime().ToUniversalTime() : null;
-        ValidatePagination(request.Limit, request.Offset, 100);
-        var limit = request.Limit > 0 ? request.Limit : 10;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
 
         var result = await mediator.Send(
-            new GetMostBorrowedBooksQuery(limit, offset, fromUtc, toUtc),
+            new GetMostBorrowedBooksQuery(request.Limit, request.Offset, fromUtc, toUtc),
             context.CancellationToken);
 
         var paged = result.ThrowOnFailure();
@@ -60,12 +49,9 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
 
         var fromUtc = request.FromUtc.ToDateTime().ToUniversalTime();
         var toUtc = request.ToUtc.ToDateTime().ToUniversalTime();
-        ValidatePagination(request.Limit, request.Offset, 100);
-        var limit = request.Limit > 0 ? request.Limit : 10;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
 
         var result = await mediator.Send(
-            new GetTopBorrowersQuery(fromUtc, toUtc, limit, offset),
+            new GetTopBorrowersQuery(fromUtc, toUtc, request.Limit, request.Offset),
             context.CancellationToken);
 
         var paged = result.ThrowOnFailure();
@@ -126,12 +112,9 @@ public sealed class AnalyticsGrpcService(IMediator mediator) : AnalyticsGrpc.Ana
         ServerCallContext context)
     {
         var bookId = GrpcMappingHelpers.ParseRequiredGuid(request.BookId, nameof(request.BookId));
-        ValidatePagination(request.Limit, request.Offset, 100);
-        var limit = request.Limit > 0 ? request.Limit : 10;
-        var offset = request.Offset >= 0 ? request.Offset : 0;
 
         var result = await mediator.Send(
-            new GetAlsoBorrowedBooksQuery(bookId, limit, offset),
+            new GetAlsoBorrowedBooksQuery(bookId, request.Limit, request.Offset),
             context.CancellationToken);
 
         var paged = result.ThrowOnFailure();

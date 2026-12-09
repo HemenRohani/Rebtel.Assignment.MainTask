@@ -22,8 +22,12 @@ public sealed class ReturnBookCommandHandler(
         if (loan is null)
             return Errors.NotFound($"Loan '{request.LoanId}' was not found.");
 
-        loan.MarkReturned(timeProvider.GetUtcNow().UtcDateTime);
-        loan.Book.ReturnCopy();
+        var markError = DomainResult.Try(() => loan.MarkReturned(timeProvider.GetUtcNow().UtcDateTime));
+        if (markError is not null)
+            return markError;
+        var returnError = DomainResult.Try(loan.Book.ReturnCopy);
+        if (returnError is not null)
+            return returnError;
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

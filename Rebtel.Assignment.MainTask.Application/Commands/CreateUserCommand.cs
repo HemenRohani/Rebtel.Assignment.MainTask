@@ -18,13 +18,19 @@ public sealed class CreateUserCommandHandler(
 {
     public async Task<Result<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        var email = new Email(request.Email);
+        var emailResult = DomainResult.Try(() => new Email(request.Email));
+        if (emailResult.IsFailure)
+            return emailResult.Error;
+        var email = emailResult.Value;
 
         var existing = await userRepository.GetByEmailAsync(email.Value, cancellationToken);
         if (existing is not null)
             return Errors.Conflict($"A user with email '{email}' already exists.");
 
-        var user = new User(request.FullName, email);
+        var userResult = DomainResult.Try(() => new User(request.FullName, email));
+        if (userResult.IsFailure)
+            return userResult.Error;
+        var user = userResult.Value;
 
         await userRepository.AddAsync(user, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
